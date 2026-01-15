@@ -1,0 +1,7 @@
+{
+  "name": "IT Sewa - IT Services Platform",
+  "description": "A comprehensive online booking platform for Computer & IT services in India. Connects customers with skilled technicians for repairs, networking, and support.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

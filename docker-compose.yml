@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # MongoDB Service (Optional if using External DB)
+  mongo:
+    image: mongo:6.0
+    container_name: itsewa-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${DB_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${DB_PASS:-securepassword123}
+      MONGO_INITDB_DATABASE: itsewa
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - itsewa-network
+
+  # Backend API Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: itsewa-backend
+    restart: always
+    environment:
+      PORT: 5000
+      # Supports external DB via ENV, defaults to internal mongo container
+      MONGO_URI: ${MONGO_URI:-mongodb://${DB_USER:-admin}:${DB_PASS:-securepassword123}@mongo:27017/itsewa?authSource=admin}
+      JWT_SECRET: ${JWT_SECRET:-production_secret_key_change_me}
+      NODE_ENV: production
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - itsewa-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend Service (Nginx)
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: itsewa-frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - itsewa-network
+
+volumes:
+  mongo-data:
+
+networks:
+  itsewa-network:
+    driver: bridge
